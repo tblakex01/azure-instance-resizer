@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest an improvement to the CLI, workflow, or operator experience.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What operational pain point are you trying to solve?
+      placeholder: Describe the workflow or gap.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the change you want to see.
+      placeholder: Explain the desired CLI behavior, flags, or output.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: List any workarounds or other approaches you considered.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Operational impact
+      description: Explain who benefits and what risk, cost, or effort this change reduces.

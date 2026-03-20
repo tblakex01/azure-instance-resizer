@@ -1,6 +1,14 @@
 # Azure Instance Resizer
 
+[![CI](https://github.com/tblakex01/azure-instance-resizer/actions/workflows/ci.yml/badge.svg)](https://github.com/tblakex01/azure-instance-resizer/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/tblakex01/azure-instance-resizer)](https://github.com/tblakex01/azure-instance-resizer/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+
 Azure Instance Resizer is a Python CLI for safe, self-service Azure VM resizing. It helps operators plan and apply VM size changes with explicit guardrails for same-family and cross-family moves, structured output for human operators, and JSON output for automation workflows.
+
+## Overview
+
+This project is designed for operators and platform teams that need a predictable way to resize Azure virtual machines without turning routine changes into ad hoc portal work. It separates planning from execution, makes risky transitions explicit, and keeps both human-readable and automation-safe output paths available.
 
 ## Features
 
@@ -97,6 +105,12 @@ black --check .
 python -m azure_instance_resizer.vm_resize --help
 ```
 
+## GitHub Workflow
+
+- GitHub Actions CI runs the full quality gate on pushes to `main` and on pull requests.
+- Issue templates are provided for bug reports and feature requests.
+- A pull request template is included to keep validation and change notes consistent.
+
 ## Project Structure
 
 ```text
@@ -108,3 +122,7 @@ pyproject.toml
 AGENTS.md
 README.md
 ```
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).

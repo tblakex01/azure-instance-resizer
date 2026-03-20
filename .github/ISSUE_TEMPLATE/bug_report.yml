@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a defect in resize planning, execution, or CLI behavior.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Describe the problem and the expected behavior.
+      placeholder: A concise summary of the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps, commands, and inputs.
+      placeholder: |
+        1. Run ...
+        2. Use target size ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include Python version, OS, Azure auth mode, and relevant VM details.
+      placeholder: Python 3.12, Windows 11, az login, Standard_D2s_v5 -> Standard_E4s_v5
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output or logs
+      description: Paste sanitized CLI output or stack traces. Do not include secrets.
+      render: shell
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Anything else that would help diagnose the problem.
