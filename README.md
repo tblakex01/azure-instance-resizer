@@ -110,6 +110,12 @@ python -m azure_instance_resizer.vm_resize --help
 - GitHub Actions CI runs the full quality gate on pushes to `main` and on pull requests.
 - Issue templates are provided for bug reports and feature requests.
 - A pull request template is included to keep validation and change notes consistent.
+- Dependabot is configured to keep Python dependencies and GitHub Actions versions current.
+
+## Project Governance
+
+- Contribution guidance is documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+- Security reporting expectations are documented in [SECURITY.md](SECURITY.md).
 
 ## Project Structure
 
@@ -120,6 +126,8 @@ src/azure_instance_resizer/
 tests/
 pyproject.toml
 AGENTS.md
+CONTRIBUTING.md
+SECURITY.md
 README.md
 ```
 
