@@ -1,12 +1,12 @@
 # Contributing
 
-Thanks for contributing to Azure Instance Resizer.
+Thanks for contributing to the Azure Instance Resizer Ansible collection.
 
 ## Development Setup
 
 1. Clone the repository.
 2. Create and activate a Python 3.12 virtual environment.
-3. Install the project with development dependencies:
+3. Install the development dependencies:
 
 ```powershell
 python -m pip install -e .[dev]
@@ -27,9 +27,15 @@ Equivalent individual commands:
 
 ```powershell
 pytest -q
-mypy src tests
+mypy plugins src tests
 ruff check .
 black --check .
+```
+
+Optional packaging validation:
+
+```powershell
+ansible-galaxy collection build --force --output-path dist
 ```
 
 ## Coding Standards
@@ -43,10 +49,10 @@ black --check .
 
 ## Pull Requests
 
-- Describe the operator-facing impact.
+- Describe the operator-facing or playbook-facing impact.
 - Call out any Azure behavior assumptions or RBAC expectations.
 - Include validation results in the pull request body.
-- Update `README.md` when usage, flags, or setup changes.
+- Update `README.md` when module behavior, setup, or usage changes.
 
 ## Issue Reporting
 

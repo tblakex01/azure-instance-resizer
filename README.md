@@ -1,133 +1,159 @@
-# Azure Instance Resizer
+# Azure Instance Resizer Collection
 
 [![CI](https://github.com/tblakex01/azure-instance-resizer/actions/workflows/ci.yml/badge.svg)](https://github.com/tblakex01/azure-instance-resizer/actions/workflows/ci.yml)
 [![License](https://img.shields.io/github/license/tblakex01/azure-instance-resizer)](https://github.com/tblakex01/azure-instance-resizer/blob/main/LICENSE)
 [![Python](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 
-Azure Instance Resizer is a Python CLI for safe, self-service Azure VM resizing. It helps operators plan and apply VM size changes with explicit guardrails for same-family and cross-family moves, structured output for human operators, and JSON output for automation workflows.
+`azure_automations.instance_resizer` is an Ansible collection for safe, self-service Azure VM resizing. It keeps the existing planning and guardrail model, but exposes it as a collection module that works naturally with Ansible check mode and automation pipelines.
 
-## Overview
+## What Changed
 
-This project is designed for operators and platform teams that need a predictable way to resize Azure virtual machines without turning routine changes into ad hoc portal work. It separates planning from execution, makes risky transitions explicit, and keeps both human-readable and automation-safe output paths available.
+- The previous Python CLI has been replaced by the collection module `azure_automations.instance_resizer.vm_resize`.
+- Resize planning now maps to Ansible check mode.
+- The Azure resize engine lives in `plugins/module_utils` so the collection stays testable and reusable.
+- The repo still includes a small Python helper package for local quality checks.
 
 ## Features
 
-- Plan a resize before making any infrastructure change.
-- Detect same-family versus cross-family VM size transitions.
-- Identify whether the requested target size is available on the current host.
-- Require explicit acknowledgement before cross-family changes or deallocation.
-- Apply the resize with optional restart behavior.
-- Emit operator-friendly terminal output with `rich` and machine-readable output with `--json`.
-- Provide a repeatable local quality gate for tests, linting, typing, and formatting.
-
-## Tech Stack
-
-- Python 3.12
-- Azure SDK for Python: `azure-identity`, `azure-mgmt-compute`
-- CLI UX: `rich`
-- Test framework: `pytest`
-- Linting: `ruff`
-- Formatting: `black`
-- Type checking: `mypy`
+- Plans a resize before making infrastructure changes.
+- Detects same-family versus cross-family VM size transitions.
+- Identifies whether the requested target size is available on the current host.
+- Requires explicit acknowledgement before cross-family changes or deallocation.
+- Applies the resize with optional restart behavior.
+- Returns machine-readable `plan` and `result` payloads for downstream automation.
 
 ## Requirements
 
 - Python 3.12+
+- Ansible Core 2.16+
 - Azure credentials available through `DefaultAzureCredential`
 - RBAC allowing VM read/update operations, typically `Virtual Machine Contributor` on the target scope
 
-## Installation
+Python requirements used by the module:
+
+- `azure-identity`
+- `azure-mgmt-compute`
+
+## Development Setup
 
 ```powershell
 python -m pip install -e .[dev]
 ```
 
-## Usage
+## Build And Install The Collection
 
-Plan a same-family resize:
+Build the collection artifact:
 
 ```powershell
-azure-instance-resizer plan `
-  --subscription-id <subscription-id> `
-  --resource-group <resource-group> `
-  --vm-name <vm-name> `
-  --target-size Standard_D4s_v5
+ansible-galaxy collection build --force --output-path dist
+```
+
+Install the built artifact locally:
+
+```powershell
+ansible-galaxy collection install .\dist\azure_automations-instance_resizer-1.0.0.tar.gz --force
+```
+
+## Usage
+
+Plan a same-family resize with Ansible check mode:
+
+```yaml
+- name: Plan Azure VM resize
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Preview the resize
+      azure_automations.instance_resizer.vm_resize:
+        subscription_id: "{{ subscription_id }}"
+        resource_group: rg-app
+        vm_name: vm-app-01
+        target_size: Standard_D4s_v5
+      check_mode: true
+      register: resize_plan
+
+    - name: Show the computed plan
+      ansible.builtin.debug:
+        var: resize_plan.plan
 ```
 
 Apply a same-family resize:
 
-```powershell
-azure-instance-resizer apply `
-  --subscription-id <subscription-id> `
-  --resource-group <resource-group> `
-  --vm-name <vm-name> `
-  --target-size Standard_D4s_v5
+```yaml
+- name: Resize an Azure VM
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Apply the resize
+      azure_automations.instance_resizer.vm_resize:
+        subscription_id: "{{ subscription_id }}"
+        resource_group: rg-app
+        vm_name: vm-app-01
+        target_size: Standard_D4s_v5
 ```
 
 Apply a cross-family resize that requires deallocation:
 
-```powershell
-azure-instance-resizer apply `
-  --subscription-id <subscription-id> `
-  --resource-group <resource-group> `
-  --vm-name <vm-name> `
-  --target-size Standard_E4s_v5 `
-  --allow-family-change `
-  --deallocate
+```yaml
+- name: Cross-family Azure VM resize
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Apply the guarded resize
+      azure_automations.instance_resizer.vm_resize:
+        subscription_id: "{{ subscription_id }}"
+        resource_group: rg-app
+        vm_name: vm-app-01
+        target_size: Standard_E4s_v5
+        allow_family_change: true
+        deallocate: true
+        start_after: false
 ```
 
-Preserve machine-readable output for automation:
+## Validation
 
-```powershell
-azure-instance-resizer plan `
-  --subscription-id <subscription-id> `
-  --resource-group <resource-group> `
-  --vm-name <vm-name> `
-  --target-size Standard_D4s_v5 `
-  --json
-```
-
-## Quality Gate
-
-Run the full local validation suite:
+Run the full local quality gate:
 
 ```powershell
 azure-instance-resizer-check
 ```
 
-Equivalent individual commands:
+Equivalent commands:
 
 ```powershell
 pytest -q
-mypy src tests
+mypy plugins src tests
 ruff check .
 black --check .
-python -m azure_instance_resizer.vm_resize --help
 ```
 
-## GitHub Workflow
+Optional packaging validation:
 
-- GitHub Actions CI runs the full quality gate on pushes to `main` and on pull requests.
-- Issue templates are provided for bug reports and feature requests.
-- A pull request template is included to keep validation and change notes consistent.
-- Dependabot is configured to keep Python dependencies and GitHub Actions versions current.
+```powershell
+ansible-galaxy collection build --force --output-path dist
+```
 
-## Project Governance
+## CI
 
-- Contribution guidance is documented in [CONTRIBUTING.md](CONTRIBUTING.md).
-- Security reporting expectations are documented in [SECURITY.md](SECURITY.md).
+- GitHub Actions runs the local quality gate.
+- CI also builds the collection artifact to catch packaging regressions.
 
 ## Project Structure
 
 ```text
+plugins/
+  module_utils/
+    vm_resize.py
+    vm_resize_runner.py
+  modules/
+    vm_resize.py
+meta/
+  runtime.yml
 src/azure_instance_resizer/
   quality_gate.py
-  vm_resize.py
 tests/
 pyproject.toml
-AGENTS.md
-CONTRIBUTING.md
-SECURITY.md
+galaxy.yml
 README.md
 ```
 

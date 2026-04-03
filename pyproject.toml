@@ -5,14 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "azure-instance-resizer"
 version = "0.1.0"
-description = "Self-service Azure VM resizing CLI with safe planning, family-change guardrails, and operator-friendly output."
+description = "Development tooling for the azure_automations.instance_resizer Ansible collection."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
 dependencies = [
   "azure-identity>=1.17.1",
   "azure-mgmt-compute>=34.0.0",
-  "rich>=13.9.4",
 ]
 
 [project.urls]
@@ -22,6 +21,7 @@ Issues = "https://github.com/tblakex01/azure-instance-resizer/issues"
 
 [project.optional-dependencies]
 dev = [
+  "ansible-core>=2.16.0",
   "black>=24.8.0",
   "mypy>=1.11.2",
   "pytest>=8.3.3",
@@ -29,7 +29,6 @@ dev = [
 ]
 
 [project.scripts]
-azure-instance-resizer = "azure_instance_resizer.vm_resize:main"
 azure-instance-resizer-check = "azure_instance_resizer.quality_gate:main"
 
 [tool.setuptools]
@@ -49,14 +48,14 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src", "tests"]
+src = ["plugins", "src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["plugins", "src", "tests"]
 mypy_path = "src"
 warn_unused_configs = true
 warn_return_any = true
@@ -68,5 +67,5 @@ pretty = true
 show_error_codes = true
 
 [[tool.mypy.overrides]]
-module = ["azure.*"]
+module = ["ansible.*", "ansible_collections.*", "azure.*"]
 ignore_missing_imports = true

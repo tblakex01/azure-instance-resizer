@@ -26,3 +26,6 @@ jobs:
 
       - name: Run quality gate
         run: python -m azure_instance_resizer.quality_gate
+
+      - name: Build collection artifact
+        run: ansible-galaxy collection build --force --output-path dist

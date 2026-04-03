@@ -1,14 +1,9 @@
-"""Plan and execute Azure VM size changes with explicit safety checks."""
+"""Core Azure VM resize planning and execution helpers for the collection."""
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable, Protocol
-
-from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
 
 default_azure_credential_cls: Any | None
 compute_management_client_cls: Any | None
@@ -111,7 +106,8 @@ def build_compute_client(subscription_id: str) -> Any:
 
     if default_azure_credential_cls is None or compute_management_client_cls is None:
         raise RuntimeError(
-            "Azure SDK packages are not installed. Run 'python -m pip install -e .[dev]' first."
+            "Azure SDK packages are not installed. "
+            "Install the collection Python requirements first."
         )
 
     credential = default_azure_credential_cls()
@@ -230,12 +226,12 @@ def resize_vm(
         and not allow_family_change
     ):
         raise ResizeValidationError(
-            "Target size changes VM families. Re-run with allow_family_change=True to proceed."
+            "Target size changes VM families. Set allow_family_change=true to proceed."
         )
 
     if plan.requires_deallocate and not deallocate:
         raise ResizeValidationError(
-            "Resize requires deallocation. Re-run with deallocate=True to proceed safely."
+            "Resize requires deallocation. Set deallocate=true to proceed safely."
         )
 
     vm = compute_client.virtual_machines.get(plan.resource_group, plan.vm_name)
@@ -264,6 +260,21 @@ def resize_vm(
         target_size=plan.target_size,
         message=f"VM '{plan.vm_name}' updated from '{plan.current_size}' to '{plan.target_size}'.",
     )
+
+
+def serialize_plan(plan: ResizePlan) -> dict[str, object]:
+    """Return an automation-safe dictionary for an Ansible module result."""
+
+    payload = asdict(plan)
+    payload["warnings"] = list(plan.warnings)
+    payload["checks"] = list(plan.checks)
+    return payload
+
+
+def serialize_result(result: ResizeResult) -> dict[str, object]:
+    """Return an automation-safe dictionary for an Ansible module result."""
+
+    return asdict(result)
 
 
 def _build_sku_family_map(compute_client: _ComputeClient, location: str) -> dict[str, str]:
@@ -300,225 +311,3 @@ def _extract_power_state(vm: Any) -> str | None:
             return display or code.split("/", maxsplit=1)[1]
 
     return None
-
-
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Plan and apply Azure VM instance size changes.")
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    for command_name in ("plan", "apply"):
-        subparser = subparsers.add_parser(command_name)
-        subparser.add_argument("--subscription-id", required=True)
-        subparser.add_argument("--resource-group", required=True)
-        subparser.add_argument("--vm-name", required=True)
-        subparser.add_argument("--target-size", required=True)
-        subparser.add_argument(
-            "--json",
-            action="store_true",
-            help="Emit machine-readable JSON output.",
-        )
-
-    apply_parser = subparsers.choices["apply"]
-    apply_parser.add_argument(
-        "--allow-family-change",
-        action="store_true",
-        help="Acknowledge and allow cross-family resizes.",
-    )
-    apply_parser.add_argument(
-        "--deallocate",
-        action="store_true",
-        help="Allow the tool to deallocate the VM when required for the resize.",
-    )
-    apply_parser.add_argument(
-        "--no-start-after",
-        action="store_true",
-        help="Leave the VM deallocated after the resize operation.",
-    )
-
-    return parser
-
-
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point for planning and applying Azure VM resizes."""
-
-    parser = _build_parser()
-    args = parser.parse_args(argv)
-    output_json = args.json
-
-    try:
-        client = build_compute_client(args.subscription_id)
-        plan = plan_resize(
-            client,
-            args.subscription_id,
-            args.resource_group,
-            args.vm_name,
-            args.target_size,
-        )
-
-        if args.command == "plan":
-            _print_output(plan, as_json=output_json)
-            return 0
-
-        result = resize_vm(
-            client,
-            plan,
-            allow_family_change=args.allow_family_change,
-            deallocate=args.deallocate,
-            start_after=not args.no_start_after,
-        )
-        _print_output(result, as_json=output_json)
-        return 0
-    except ResizeValidationError as exc:
-        _print_error(str(exc), as_json=output_json)
-        return 2
-    except Exception as exc:  # pragma: no cover - depends on runtime Azure failures.
-        _print_error(f"{type(exc).__name__}: {exc}", as_json=output_json)
-        return 1
-
-
-def _print_output(
-    payload: ResizePlan | ResizeResult,
-    *,
-    as_json: bool,
-    console: Console | None = None,
-) -> None:
-    """Emit CLI output in either JSON or rich human-readable format."""
-
-    console = console or Console()
-    if as_json:
-        console.print_json(data=asdict(payload))
-        return
-
-    if isinstance(payload, ResizePlan):
-        _print_plan(payload, console)
-        return
-
-    _print_result(payload, console)
-
-
-def _print_plan(plan: ResizePlan, console: Console) -> None:
-    """Render a resize plan using rich tables and panels."""
-
-    console.print(
-        Panel.fit(
-            _plan_summary(plan),
-            title="Azure VM Resize Plan",
-            subtitle=f"{plan.resource_group} / {plan.vm_name}",
-            border_style=_plan_border_style(plan),
-        )
-    )
-    console.print(_build_plan_table(plan))
-    console.print(_build_list_panel("Checks", plan.checks, label="CHECK", style="cyan"))
-    if plan.warnings:
-        console.print(_build_list_panel("Warnings", plan.warnings, label="WARN", style="yellow"))
-
-
-def _print_result(result: ResizeResult, console: Console) -> None:
-    """Render a resize result using rich tables and panels."""
-
-    console.print(
-        Panel.fit(
-            f"[bold green]{result.message}[/bold green]",
-            title="Azure VM Resize Result",
-            border_style="green" if result.changed else "blue",
-        )
-    )
-
-    table = Table(title="Execution Details", box=None, show_header=False, pad_edge=False)
-    table.add_column(style="bold cyan", no_wrap=True)
-    table.add_column()
-    table.add_row("Changed", _bool_text(result.changed))
-    table.add_row("Deallocated", _bool_text(result.deallocated))
-    table.add_row("Started", _bool_text(result.started))
-    table.add_row("Target size", result.target_size)
-    console.print(table)
-
-
-def _print_error(message: str, *, as_json: bool, console: Console | None = None) -> None:
-    """Emit CLI errors as JSON or a rich error panel."""
-
-    console = console or Console(stderr=True)
-    if as_json:
-        console.print_json(data={"error": message})
-        return
-
-    console.print(Panel.fit(message, title="Azure VM Resize Error", border_style="red"))
-
-
-def _build_plan_table(plan: ResizePlan) -> Table:
-    """Build the plan details table."""
-
-    table = Table(title="Requested Change", box=None, show_header=False, pad_edge=False)
-    table.add_column(style="bold cyan", no_wrap=True)
-    table.add_column()
-    table.add_row("Subscription", plan.subscription_id)
-    table.add_row("Resource group", plan.resource_group)
-    table.add_row("VM name", plan.vm_name)
-    table.add_row("Location", plan.location)
-    table.add_row("Current size", plan.current_size)
-    table.add_row("Target size", plan.target_size)
-    table.add_row("Current family", plan.current_family or "Unknown")
-    table.add_row("Target family", plan.target_family or "Unknown")
-    table.add_row("Current power state", plan.current_power_state or "Unknown")
-    table.add_row("Family change", _family_change_text(plan.same_family))
-    table.add_row("Available on current host", _bool_text(plan.available_on_current_host))
-    table.add_row("Deallocate required", _bool_text(plan.requires_deallocate, invert=True))
-    return table
-
-
-def _build_list_panel(title: str, items: tuple[str, ...], *, label: str, style: str) -> Panel:
-    """Build a labeled list panel for checks and warnings."""
-
-    table = Table(box=None, show_header=False, pad_edge=False)
-    table.add_column(style=f"bold {style}", no_wrap=True)
-    table.add_column()
-
-    for item in items:
-        table.add_row(label, item)
-
-    return Panel(table, title=title, border_style=style)
-
-
-def _plan_summary(plan: ResizePlan) -> str:
-    """Create a short summary line for the plan header."""
-
-    if plan.target_size == plan.current_size:
-        return "[bold blue]No resize is required.[/bold blue]"
-    if plan.requires_deallocate and not plan.same_family:
-        return "[bold yellow]Cross-family resize; deallocation is required.[/bold yellow]"
-    if plan.requires_deallocate:
-        return "[bold yellow]Resize is possible but requires deallocation.[/bold yellow]"
-    if plan.same_family:
-        return "[bold green]Same-family resize is available on the current host.[/bold green]"
-    return "[bold yellow]Resize is available with additional operator review.[/bold yellow]"
-
-
-def _plan_border_style(plan: ResizePlan) -> str:
-    """Pick a border style for the plan summary panel."""
-
-    if plan.target_size == plan.current_size:
-        return "blue"
-    if plan.requires_deallocate or not plan.same_family:
-        return "yellow"
-    return "green"
-
-
-def _bool_text(value: bool, *, invert: bool = False) -> str:
-    """Format a boolean as a styled yes or no string."""
-
-    truthy = not value if invert else value
-    if truthy:
-        return "[green]Yes[/green]"
-    return "[red]No[/red]"
-
-
-def _family_change_text(same_family: bool) -> str:
-    """Format whether a resize changes VM families."""
-
-    if same_family:
-        return "[green]No[/green]"
-    return "[yellow]Yes[/yellow]"
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

@@ -6,9 +6,10 @@
 ## Validation
 
 - [ ] `pytest -q`
-- [ ] `mypy src tests`
+- [ ] `mypy plugins src tests`
 - [ ] `ruff check .`
 - [ ] `black --check .`
+- [ ] `ansible-galaxy collection build --force --output-path dist` (recommended)
 
 ## Checklist
 

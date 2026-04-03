@@ -24,7 +24,7 @@ def build_quality_commands(python_executable: str | None = None) -> tuple[CheckC
     python = python_executable or sys.executable
     return (
         CheckCommand("unit tests", (python, "-m", "pytest", "-q")),
-        CheckCommand("type checking", (python, "-m", "mypy", "src", "tests")),
+        CheckCommand("type checking", (python, "-m", "mypy", "plugins", "src", "tests")),
         CheckCommand("linting", (python, "-m", "ruff", "check", ".")),
         CheckCommand("formatting", (python, "-m", "black", "--check", ".")),
     )
@@ -54,14 +54,15 @@ def main() -> int:
 
 
 def _build_command_env() -> dict[str, str]:
-    """Build an environment that can import the local src layout."""
+    """Build an environment that can import the repo packages directly."""
 
     env = dict(os.environ)
     repo_root = Path(__file__).resolve().parents[2]
-    src_path = str(repo_root / "src")
     existing_pythonpath = env.get("PYTHONPATH")
     env["PYTHONPATH"] = (
-        src_path if not existing_pythonpath else f"{src_path}{os.pathsep}{existing_pythonpath}"
+        str(repo_root)
+        if not existing_pythonpath
+        else f"{repo_root}{os.pathsep}{existing_pythonpath}"
     )
     return env
 

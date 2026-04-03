@@ -1,0 +1,19 @@
+namespace: azure_automations
+name: instance_resizer
+version: 1.0.0
+readme: README.md
+authors:
+  - Anthony
+description: Safe Azure VM resize planning and execution as an Ansible collection.
+license:
+  - MIT
+tags:
+  - azure
+  - infrastructure
+  - virtualmachine
+  - operations
+repository: https://github.com/tblakex01/azure-instance-resizer
+documentation: https://github.com/tblakex01/azure-instance-resizer
+homepage: https://github.com/tblakex01/azure-instance-resizer
+issues: https://github.com/tblakex01/azure-instance-resizer/issues
+dependencies: {}
